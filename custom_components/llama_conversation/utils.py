@@ -472,7 +472,9 @@ def parse_raw_tool_call(raw_block: str | dict, agent_id: str) -> tuple[llm.ToolI
     args_dict = parsed_tool_call if is_services_tool_call else parsed_tool_call["arguments"]
     tool_name = SERVICE_TOOL_NAME if is_services_tool_call else parsed_tool_call["name"]
 
-    if isinstance(args_dict, str):
+    if args_dict is None:
+        args_dict = {}
+    elif isinstance(args_dict, str):
         if not args_dict.strip():
             args_dict = {} # don't attempt to parse empty arguments
         else:
@@ -480,6 +482,10 @@ def parse_raw_tool_call(raw_block: str | dict, agent_id: str) -> tuple[llm.ToolI
                 args_dict = json.loads(args_dict)
             except json.JSONDecodeError:
                 raise MalformedToolCallException(agent_id, "", tool_name, str(args_dict), "Tool arguments were not properly formatted JSON")
+
+    # handle json.loads("null") -> None
+    if args_dict is None:
+        args_dict = {}
 
     # make sure brightness is 0-255 and not a percentage
     if "brightness" in args_dict and 0.0 < args_dict["brightness"] <= 1.0:

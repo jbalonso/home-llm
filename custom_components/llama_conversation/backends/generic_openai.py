@@ -183,13 +183,13 @@ class GenericOpenAIAPIClient(LocalLLMClient):
                 ) as response:
                     response.raise_for_status()
                     async for line_bytes in response.content:
-                        raw_line = line_bytes.decode("utf-8").strip()
-                        if raw_line.startswith("error: "):
-                            raise Exception(f"Error from server: {raw_line}")
-                        chunk = raw_line.removeprefix("data: ")
+                      for raw_line in line_bytes.decode("utf-8").splitlines():
+                        raw_line = raw_line.strip()
+                        if not raw_line or not raw_line.startswith("data:"):
+                            continue
+                        chunk = raw_line.removeprefix("data: ").removeprefix("data:")
                         if "[DONE]" in chunk:
-                            break
-
+                            return
                         if chunk and chunk.strip():
                             to_say, tool_calls = self._extract_response(json.loads(chunk))
                             if to_say or tool_calls:
@@ -220,7 +220,7 @@ class GenericOpenAIAPIClient(LocalLLMClient):
         elif response_json["object"] == "chat.completion.chunk":
             response_text = choice["delta"].get("content", "")
             if "tool_calls" in choice["delta"] and choice["delta"]["tool_calls"] is not None:
-                tool_calls = [call["function"] for call in choice["delta"]["tool_calls"]]
+                tool_calls = choice["delta"]["tool_calls"]
             streamed = True
         else:
             response_text = choice["text"]
